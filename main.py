@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# main.py - Trading Bot Main Application
+# main.py - Trading Bot Main Application (FIXED - NO EMOJIS)
 
 import asyncio
 import time
@@ -16,6 +16,16 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from api_managers.ccxt_candle_builder import TickerCandleBuilder
 from managers.signal_manager import SignalManager, TradingSignal
 
+# SIMPLE LOGGING - NO EMOJIS
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('trading_bot.log'),
+        logging.StreamHandler(sys.stdout)
+    ]
+)
+logger = logging.getLogger(__name__)
 
 class SignalScheduler:
     """Manages signal update scheduling for different timeframes"""
@@ -28,7 +38,7 @@ class SignalScheduler:
             '1h': {'interval': 1800, 'last_update': 0},   # 30 minutes
             '30m': {'interval': 300, 'last_update': 0},   # 5 minutes
             '5m': {'interval': 60, 'last_update': 0},     # 1 minute
-            '1m': {'interval': 10, 'last_update': 0}      # 10 seconds
+            '1m': {'interval': 30, 'last_update': 0}      # 30 seconds
         }
         self.running = True
         
@@ -41,99 +51,45 @@ class SignalScheduler:
                 try:
                     await self.signal_manager.update_signals(timeframe)
                     schedule['last_update'] = current_time
-                    logging.info(f"✓ Updated {timeframe} signals at {datetime.now().strftime('%H:%M:%S')}")
+                    logger.info(f"Updated {timeframe} signals")
                 except Exception as e:
-                    logging.info(f"✗ Failed to update {timeframe} signals: {e}")
+                    logger.error(f"Failed to update {timeframe} signals: {e}")
     
     def stop(self):
         """Stop the scheduler"""
         self.running = False
 
-
-# Configure file logger for debug logs (trading_bot.log)
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s %(levelname)s: %(message)s'
-)
-file_handler = logging.FileHandler('trading_bot.log')
-file_handler.setFormatter(logging.Formatter('%(asctime)s %(levelname)s: %(message)s'))
-logging.getLogger('').handlers = [file_handler]  # Replace default handlers with file only
-
-# Configure display logger for console output
-display_logger = logging.getLogger('display')
-display_logger.handlers = []  # Clear any existing handlers
-display_handler = logging.StreamHandler()  # Console output
-display_handler.setFormatter(logging.Formatter('%(message)s'))  # No timestamp for clean display
-display_logger.addHandler(display_handler)
-display_logger.setLevel(logging.INFO)
-
-class TradingBotDisplay:
+class SimpleTradingBotDisplay:
     def __init__(self):
         self.last_display_time = 0
-        self.display_interval = 10  # Update every 10 seconds
+        self.display_interval = 30  # 30 seconds
         
-    def format_signal(self, signal: TradingSignal) -> str:
-        """Format signal for display"""
-        if not signal:
-            return "NO SIGNAL"
-            
-        signal_emoji = {
-            'BUY': '🟢',
-            'SELL': '🔴', 
-            'WAIT': '⏸️'
-        }
-        
-        confidence_bar = self.get_confidence_bar(signal.confidence)
-        
-        return (f"{signal_emoji.get(signal.signal_type, '⚪')} "
-                f"{signal.signal_type:4} | "
-                f"Conf: {signal.confidence:.2f} {confidence_bar} | "
-                f"Framework: {signal.components.get('framework_type', 'N/A'):20}")
-    
-    def get_confidence_bar(self, confidence: float) -> str:
-        """Generate confidence bar visualization"""
-        bar_length = 10
-        filled_length = int(bar_length * confidence)
-        bar = '█' * filled_length + '░' * (bar_length - filled_length)
-        return f"[{bar}]"
-    
     def display_signals(self, symbol: str, signals: Dict[str, TradingSignal]):
-        """Display signals for a symbol"""
+        """Simplified signal display"""
         current_time = time.time()
         
         if current_time - self.last_display_time < self.display_interval:
             return
             
         try:
-            # Add blank lines for separation
-            display_logger.info("\n" + "=" * 80)
-            display_logger.info(f"🚀 TRADING BOT SIGNALS - {symbol}")
-            display_logger.info(f"📅 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-            display_logger.info("=" * 80)
+            print("\n" + "=" * 60)
+            print(f"TRADING SIGNALS - {symbol}")
+            print(f"Time: {datetime.now().strftime('%H:%M:%S')}")
+            print("=" * 60)
             
             for timeframe in ['1d', '4h', '1h', '30m', '5m', '1m']:
                 signal = signals.get(timeframe)
-                if not signal:
-                    display_logger.info(f" {timeframe:3} | ⏳ Loading...")
+                if signal:
+                    status = {'BUY': '[BUY]', 'SELL': '[SELL]', 'WAIT': '[WAIT]'}.get(signal.signal_type, '[???]')
+                    print(f"{timeframe:3} | {status} | Confidence: {signal.confidence:.2f}")
                 else:
-                    display_logger.info(f" {timeframe:3} | {self.format_signal(signal)}")
-                    display_logger.info(f"     └─ Updated: {datetime.fromtimestamp(signal.timestamp).strftime('%H:%M:%S')}")
+                    print(f"{timeframe:3} | Loading...")
             
-            display_logger.info("=" * 80)
-            display_logger.info("📊 Market Structure Summary")
-            display_logger.info("=" * 80)
-            
-            for timeframe in ['4h', '1h']:
-                signal = signals.get(timeframe)
-                if signal and 'market_structure' in signal.metadata:
-                    display_logger.info(f" {timeframe:3} | Market: {signal.metadata['market_structure'].upper()}")
-            
-            display_logger.info("Press Ctrl+C to stop...")
-            display_logger.info("=" * 80 + "\n")
-            
+            print("=" * 60)
             self.last_display_time = current_time
+            
         except Exception as e:
-            logging.error(f"Display error: {e}")
+            logger.error(f"Display error: {e}")
 
 class TradingBotApp:
     """Main trading bot application"""
@@ -142,73 +98,69 @@ class TradingBotApp:
         self.candle_builder = None
         self.signal_manager = None
         self.scheduler = None
-        self.display = TradingBotDisplay()
+        self.display = SimpleTradingBotDisplay()
         self.running = False
         self.target_symbol = 'BTC/USDT'
         
     async def initialize(self):
         """Initialize all components"""
-        logging.info("🔧 Initializing Trading Bot...")
+        logger.info("Initializing Trading Bot...")
         
-        # Initialize candle builder
-        logging.info("📈 Setting up CCXT candle builder...")
-        self.candle_builder = TickerCandleBuilder('binance')
-        
-        # Initialize top trading pairs
-        logging.info("🔍 Fetching top trading pairs...")
-        await self.candle_builder.initialize_top_pairs()
-        
-        # Fetch initial OHLCV data
-        logging.info("📊 Loading initial candle data...")
-        await self.candle_builder.fetch_initial_ohlcv()
-        
-        # Initialize signal manager
-        logging.info("🧠 Setting up signal manager...")
-        self.signal_manager = SignalManager(self.candle_builder)
-        
-        # Initialize scheduler
-        logging.info("⏰ Setting up signal scheduler...")
-        self.scheduler = SignalScheduler(self.signal_manager)
-        
-        logging.info("✅ Initialization complete!")
-        logging.info(f"🎯 Tracking symbol: {self.target_symbol}")
-        
-        # Ensure our target symbol is being tracked
-        if self.target_symbol not in self.candle_builder.symbols:
-            logging.info(f"⚠️  Warning: {self.target_symbol} not in top pairs, adding manually...")
-            self.candle_builder.symbols.append(self.target_symbol)
-        
-        return True
+        try:
+            # Initialize candle builder
+            self.candle_builder = TickerCandleBuilder('binance')
+            
+            # Initialize top trading pairs
+            await self.candle_builder.initialize_top_pairs()
+            
+            # Fetch initial OHLCV data
+            await self.candle_builder.fetch_initial_ohlcv()
+            
+            # Initialize signal manager
+            self.signal_manager = SignalManager(self.candle_builder)
+            
+            # Initialize scheduler
+            self.scheduler = SignalScheduler(self.signal_manager)
+            
+            logger.info("Initialization complete!")
+            
+            # Ensure target symbol is tracked
+            if self.target_symbol not in self.candle_builder.symbols:
+                self.candle_builder.symbols.append(self.target_symbol)
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Initialization failed: {e}")
+            return False
     
     async def run_candle_updates(self):
         """Continuous candle data updates"""
         while self.running:
             try:
                 start_time = time.time()
-                
-                # Update candle data
                 await self.candle_builder.fetch_and_update()
                 
-                # Rate limiting
+                # Rate limiting - 15 second intervals
                 elapsed = time.time() - start_time
-                sleep_time = max(0, 10.0 - elapsed)  # 10 second intervals
+                sleep_time = max(0, 15.0 - elapsed)
                 if sleep_time > 0:
                     await asyncio.sleep(sleep_time)
                     
             except Exception as e:
-                logging.info(f"❌ Candle update error: {e}")
-                await asyncio.sleep(10)  # Wait before retrying
+                logger.error(f"Candle update error: {e}")
+                await asyncio.sleep(15)
     
     async def run_signal_updates(self):
         """Continuous signal updates"""
         while self.running:
             try:
                 await self.scheduler.run_signal_updates()
-                await asyncio.sleep(5)  # Check every 5 seconds
+                await asyncio.sleep(10)  # Check every 10 seconds
                 
             except Exception as e:
-                logging.info(f"❌ Signal update error: {e}")
-                await asyncio.sleep(5)
+                logger.error(f"Signal update error: {e}")
+                await asyncio.sleep(10)
     
     async def run_display_updates(self):
         """Continuous display updates"""
@@ -220,16 +172,16 @@ class TradingBotApp:
                 # Display signals
                 self.display.display_signals(self.target_symbol, signals)
                 
-                await asyncio.sleep(5)  # Update display every 5 seconds
+                await asyncio.sleep(15)  # Update display every 15 seconds
                 
             except Exception as e:
-                logging.info(f"❌ Display error: {e}")
-                await asyncio.sleep(5)
+                logger.error(f"Display error: {e}")
+                await asyncio.sleep(15)
     
     def setup_signal_handlers(self):
         """Setup signal handlers for graceful shutdown"""
         def signal_handler(signum, frame):
-            logging.info(f"\n🛑 Received signal {signum}, shutting down gracefully...")
+            logger.info(f"\nReceived signal {signum}, shutting down...")
             self.running = False
             if self.scheduler:
                 self.scheduler.stop()
@@ -243,12 +195,11 @@ class TradingBotApp:
         
         try:
             # Initialize components
-            await self.initialize()
+            if not await self.initialize():
+                return
             
             self.running = True
-            
-            logging.info("🚀 Starting Trading Bot...")
-            logging.info("=" * 50)
+            logger.info("Starting Trading Bot...")
             
             # Run all components concurrently
             await asyncio.gather(
@@ -259,29 +210,27 @@ class TradingBotApp:
             )
             
         except KeyboardInterrupt:
-            logging.info("\n🛑 Keyboard interrupt received")
+            logger.info("\nKeyboard interrupt received")
         except Exception as e:
-            logging.info(f"❌ Application error: {e}")
+            logger.error(f"Application error: {e}")
         finally:
             await self.shutdown()
     
     async def shutdown(self):
         """Graceful shutdown"""
-        logging.info("🔄 Shutting down Trading Bot...")
+        logger.info("Shutting down Trading Bot...")
         self.running = False
         
         if self.scheduler:
             self.scheduler.stop()
         
-        logging.info("✅ Trading Bot stopped successfully!")
-
+        logger.info("Trading Bot stopped!")
 
 async def main():
     """Main entry point"""
-    print("🤖 Trading Bot Starting...")  # Initial startup message to console
+    print("Trading Bot Starting...")
     app = TradingBotApp()
     await app.run()
-
 
 if __name__ == "__main__":
     # Set event loop policy for Windows compatibility
@@ -291,7 +240,7 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        logging.info("\n👋 Goodbye!")
+        logger.info("\nGoodbye!")
     except Exception as e:
-        logging.info(f"❌ Fatal error: {e}")
+        logger.error(f"Fatal error: {e}")
         sys.exit(1)

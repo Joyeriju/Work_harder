@@ -1,4 +1,4 @@
-# price_action_analyzer.py
+# price_action_analyzer.py - FIXED DIVISION BY ZERO
 
 from dataclasses import dataclass
 from typing import List, Dict, Optional
@@ -20,7 +20,7 @@ class PriceActionAnalyzer:
         self.volume_threshold = 1.2
         
     def _identify_single_candle_patterns(self, candle: Candle) -> List[str]:
-        """Identify single candle patterns"""
+        """Identify single candle patterns - FIXED DIVISION BY ZERO"""
         patterns = []
         open_price = candle.open
         close = candle.close
@@ -31,6 +31,11 @@ class PriceActionAnalyzer:
         upper_shadow = high - max(open_price, close)
         lower_shadow = min(open_price, close) - low
         total_range = high - low
+        
+        # FIXED: Handle zero range candles
+        if total_range == 0 or body == 0:
+            patterns.append('doji')
+            return patterns
         
         if body / total_range < 0.05:
             patterns.append('doji')
@@ -74,8 +79,8 @@ class PriceActionAnalyzer:
         avg_volume = np.mean([c.volume for c in candles[-10:]]) if len(candles) >= 10 else 1
         for pattern in patterns:
             last_candle = candles[-1]
-            range_pct = (last_candle.high - last_candle.low) / last_candle.open
-            volume_factor = last_candle.volume / avg_volume
+            range_pct = (last_candle.high - last_candle.low) / last_candle.open if last_candle.open > 0 else 0
+            volume_factor = last_candle.volume / avg_volume if avg_volume > 0 else 1
             strength[pattern] = min(1.0, range_pct * 5 * volume_factor)
         return strength
     
@@ -83,6 +88,8 @@ class PriceActionAnalyzer:
         if len(candles) < 2:
             return False
         avg_volume = np.mean([c.volume for c in candles[:-1]])
+        if avg_volume == 0:
+            return False
         return candles[-1].volume > avg_volume * self.volume_threshold
     
     def _detect_momentum_shift(self, candles: List[Candle]) -> Optional[str]:
@@ -99,20 +106,24 @@ class PriceActionAnalyzer:
         if len(candles) < self.pattern_lookback:
             return PriceAction([], [], {}, False, None)
         
-        single_patterns = self._identify_single_candle_patterns(candles[-1])
-        multi_patterns = self._identify_multi_candle_patterns(candles[-self.pattern_lookback:])
-        all_patterns = single_patterns + multi_patterns
-        pattern_strength = self._calculate_pattern_strength(all_patterns, candles)
-        volume_confirmation = self._check_volume_confirmation(candles[-self.pattern_lookback:])
-        momentum_shift = self._detect_momentum_shift(candles[-self.pattern_lookback:])
-        
-        return PriceAction(
-            single_candle_patterns=single_patterns,
-            multi_candle_patterns=multi_patterns,
-            pattern_strength=pattern_strength,
-            volume_confirmation=volume_confirmation,
-            momentum_shift=momentum_shift
-        )
+        try:
+            single_patterns = self._identify_single_candle_patterns(candles[-1])
+            multi_patterns = self._identify_multi_candle_patterns(candles[-self.pattern_lookback:])
+            all_patterns = single_patterns + multi_patterns
+            pattern_strength = self._calculate_pattern_strength(all_patterns, candles)
+            volume_confirmation = self._check_volume_confirmation(candles[-self.pattern_lookback:])
+            momentum_shift = self._detect_momentum_shift(candles[-self.pattern_lookback:])
+            
+            return PriceAction(
+                single_candle_patterns=single_patterns,
+                multi_candle_patterns=multi_patterns,
+                pattern_strength=pattern_strength,
+                volume_confirmation=volume_confirmation,
+                momentum_shift=momentum_shift
+            )
+        except Exception as e:
+            logging.error(f"Price action analysis error: {e}")
+            return PriceAction([], [], {}, False, None)
     
     def get_signal_score(self, action: PriceAction) -> float:
         score = 0.0

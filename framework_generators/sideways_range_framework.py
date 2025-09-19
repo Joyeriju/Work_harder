@@ -1,4 +1,4 @@
-# sideways_range_framework.py
+# framework_generators/sideways_range_framework.py - FIXED
 
 from typing import List
 from framework_generators.framework_signal import FrameworkSignal
@@ -34,8 +34,8 @@ class SidewaysRangeFramework:
                 framework_type='sideways_range',
                 signal_type='WAIT',
                 confidence=0.0,
-                entry_type='breakdown',
-                entry_conditions=conditions,
+                entry_type='range',
+                entry_conditions=['no_range_bounds'],
                 stop_loss=0.0,
                 target_levels=[],
                 risk_reward_ratio=0.0
@@ -44,7 +44,20 @@ class SidewaysRangeFramework:
         lower_bound = max(supports)
         upper_bound = min(resistances)
         
-        position_in_range = (current_price - lower_bound) / (upper_bound - lower_bound) if upper_bound > lower_bound else 0.5
+        # Avoid division by zero
+        if upper_bound <= lower_bound:
+            return FrameworkSignal(
+                framework_type='sideways_range',
+                signal_type='WAIT',
+                confidence=0.0,
+                entry_type='range',
+                entry_conditions=['invalid_range'],
+                stop_loss=0.0,
+                target_levels=[],
+                risk_reward_ratio=0.0
+            )
+        
+        position_in_range = (current_price - lower_bound) / (upper_bound - lower_bound)
         
         # Initialize default values
         signal_type = 'WAIT'
@@ -64,7 +77,16 @@ class SidewaysRangeFramework:
             is_buy = False
         else:
             conditions.append('mid_range')
-            return FrameworkSignal(...)  # WAIT
+            return FrameworkSignal(
+                framework_type='sideways_range',
+                signal_type='WAIT',
+                confidence=0.0,
+                entry_type='range',
+                entry_conditions=conditions,
+                stop_loss=0.0,
+                target_levels=[],
+                risk_reward_ratio=0.0
+            )
         
         # Check price action
         if is_buy:
