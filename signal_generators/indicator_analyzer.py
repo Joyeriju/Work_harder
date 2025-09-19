@@ -42,6 +42,7 @@ class IndicatorAnalyzer:
         gains = np.mean([d if d > 0 else 0 for d in deltas[-period:]])
         losses = abs(np.mean([d if d < 0 else 0 for d in deltas[-period:]]))
         rs = gains / losses if losses != 0 else 0
+        if np.isnan(rs) or np.isinf(rs): rs = 0
         return 100 - (100 / (1 + rs))
     
     def _interpret_rsi(self, rsi: float) -> str:
@@ -106,18 +107,49 @@ class IndicatorAnalyzer:
         if len(closes) < self.stoch_period:
             return 50.0, 50.0
         
+        # Main %K for the latest period
         recent_high = np.max(highs[-self.stoch_period:])
         recent_low = np.min(lows[-self.stoch_period:])
         k = 100 * (closes[-1] - recent_low) / (recent_high - recent_low) if recent_high != recent_low else 50.0
         
-        ks = [100 * (closes[-i] - np.min(lows[-self.stoch_period -i +1: -i +1])) / 
-              (np.max(highs[-self.stoch_period -i +1: -i +1]) - np.min(lows[-self.stoch_period -i +1: -i +1])) 
-              for i in range(1, self.stoch_smooth_k + 1)]
+        # Smoothed %K: average of last smooth_k %Ks, each over its rolling window
+        ks = []
+        for i in range(self.stoch_smooth_k):
+            # For i=0: latest period (-self.stoch_period: None)
+            # For i=1: previous (-self.stoch_period-1: -1)
+            # etc.
+            start = -(self.stoch_period + i)
+            end = -i if i > 0 else None
+            period_highs = highs[start:end]
+            period_lows = lows[start:end]
+            if len(period_highs) == 0 or len(period_lows) == 0:
+                ks.append(50.0)  # Fallback for empty slices (edge case)
+                continue
+            period_high = np.max(period_highs)
+            period_low = np.min(period_lows)
+            close_val = closes[-(i + 1)]
+            period_k = 100 * (close_val - period_low) / (period_high - period_low) if period_high != period_low else 50.0
+            ks.append(period_k)
         smooth_k = np.mean(ks)
         
-        ds = [np.mean([100 * (closes[-j -i +1] - np.min(lows[-self.stoch_period -j -i +2: -j -i +2])) /
-                       (np.max(highs[-self.stoch_period -j -i +2: -j -i +2]) - np.min(lows[-self.stoch_period -j -i +2: -j -i +2]))
-                       for j in range(1, self.stoch_smooth_k + 1)]) for i in range(1, self.stoch_smooth_d + 1)]
+        # Smoothed %D: average of last smooth_d smoothed %Ks
+        ds = []
+        for i in range(self.stoch_smooth_d):
+            inner_ks = []
+            for j in range(self.stoch_smooth_k):
+                start = -(self.stoch_period + i + j)
+                end = -(i + j) if (i + j) > 0 else None
+                period_highs = highs[start:end]
+                period_lows = lows[start:end]
+                if len(period_highs) == 0 or len(period_lows) == 0:
+                    inner_ks.append(50.0)
+                    continue
+                period_high = np.max(period_highs)
+                period_low = np.min(period_lows)
+                close_val = closes[-(i + j + 1)]
+                inner_k = 100 * (close_val - period_low) / (period_high - period_low) if period_high != period_low else 50.0
+                inner_ks.append(inner_k)
+            ds.append(np.mean(inner_ks))
         smooth_d = np.mean(ds)
         
         return smooth_k, smooth_d

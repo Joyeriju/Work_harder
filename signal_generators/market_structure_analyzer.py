@@ -138,6 +138,17 @@ class MarketStructureAnalyzer:
         return 'sideways'
     
     def analyze(self, candles: List[Candle], timeframe: str) -> MarketStructure:
+        if len(candles) < 50:
+            print(f"Insufficient candles ({len(candles)}) for market structure analysis in {timeframe}")
+            return MarketStructure(
+                main_trend='undefined',
+                trend_strength=0.0,
+                break_type=None,
+                sideways_type=None,
+                key_levels=[],
+                trend_duration=0
+            )
+            
         swing_highs = self._find_swing_highs(candles)
         swing_lows = self._find_swing_lows(candles)
         main_trend = self._identify_main_trend(swing_highs, swing_lows)

@@ -1,7 +1,7 @@
 # downtrend_pullback_framework.py
 
 from typing import List
-from framework_signal import FrameworkSignal
+from framework_generators.framework_signal import FrameworkSignal
 from signal_generators.market_structure_analyzer import MarketStructure
 from signal_generators.price_level_analyzer import PriceLevels
 from signal_generators.price_action_analyzer import PriceAction
@@ -30,10 +30,26 @@ class DowntrendPullbackFramework:
         resistances = [lvl for lvl in price_levels.resistance_levels if lvl > current_price]
         if not resistances:
             conditions.append('no_resistance')
-            return FrameworkSignal(...)  # WAIT
+            return FrameworkSignal(
+                framework_type='downtrend_pullback',
+                signal_type='WAIT',
+                confidence=0.0,
+                entry_type='breakdown',
+                entry_conditions=conditions,
+                stop_loss=0.0,
+                target_levels=[],
+                risk_reward_ratio=0.0
+            )
         
         nearest_resistance = min(resistances)
         distance_to_res = (nearest_resistance - current_price) / current_price
+        
+        # Initialize default values
+        signal_type = 'WAIT'
+        confidence = 0.0
+        stop_loss = 0.0
+        target_levels = []
+        rr_ratio = 0.0
         
         if distance_to_res < 0.02:  # Within 2% of resistance
             conditions.append('near_resistance')
@@ -71,14 +87,9 @@ class DowntrendPullbackFramework:
             supports = [lvl for lvl in price_levels.support_levels if lvl < current_price]
             target1 = max(supports) if supports else current_price * 0.98
             target2 = price_levels.fibonacci_levels.get('fib_38.2', current_price * 0.97)
+            target_levels = [target1, target2]
             
             rr_ratio = (current_price - target1) / risk if risk > 0 else 0.0
-        else:
-            signal_type = 'WAIT'
-            confidence = 0.0
-            stop_loss = 0.0
-            target_levels = []
-            rr_ratio = 0.0
         
         return FrameworkSignal(
             framework_type='downtrend_pullback',
@@ -87,6 +98,6 @@ class DowntrendPullbackFramework:
             entry_type='pullback',
             entry_conditions=conditions,
             stop_loss=stop_loss,
-            target_levels=[target1, target2] if 'target1' in locals() else [],
-            risk_reward_ratio=rr_ratio if 'rr_ratio' in locals() else 0.0
+            target_levels=target_levels,
+            risk_reward_ratio=rr_ratio
         )

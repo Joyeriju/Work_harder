@@ -2,6 +2,7 @@ import ccxt
 import asyncio
 import time
 import requests
+import logging
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass
@@ -56,12 +57,12 @@ class TickerCandleBuilder:
         
         # Candle limits for each timeframe
         self.candle_limits = {
-            '1m': 350,
-            '5m': 300,
-            '30m': 250,
-            '1h': 200,
-            '4h': 150,
-            '1d': 100
+            '1m': 500,
+            '5m': 400,
+            '30m': 350,
+            '1h': 250,
+            '4h': 200,
+            '1d': 200
         }
 
     async def fetch_market_caps_from_coingecko(self) -> Dict[str, MarketCapData]:
@@ -95,7 +96,7 @@ class TickerCandleBuilder:
             return market_cap_data
             
         except Exception as e:
-            print(f"CoinGecko API failed: {e}")
+            logging.info(f"CoinGecko API failed: {e}")
             return {}
 
     async def estimate_market_cap_from_exchange(self) -> Dict[str, MarketCapData]:
@@ -129,7 +130,7 @@ class TickerCandleBuilder:
             return market_cap_data
             
         except Exception as e:
-            print(f"Exchange estimation failed: {e}")
+            logging.info(f"Exchange estimation failed: {e}")
             return {}
 
     async def initialize_top_pairs(self):
@@ -137,7 +138,7 @@ class TickerCandleBuilder:
         current_time = time.time()
         
         if current_time - self.last_market_cap_update > self.market_cap_update_interval:
-            print("Updating market cap data...")
+            logging.info("Updating market cap data...")
             
             market_cap_data = await self.fetch_market_caps_from_coingecko()
             
@@ -151,26 +152,26 @@ class TickerCandleBuilder:
                     reverse=True
                 )
                 
-                self.symbols = [pair.symbol for pair in sorted_pairs[:2]]
-                self.market_caps = {pair.symbol: pair.market_cap for pair in sorted_pairs[:2]}
+                self.symbols = [pair.symbol for pair in sorted_pairs[:1]]
+                self.market_caps = {pair.symbol: pair.market_cap for pair in sorted_pairs[:1]}
                 
-                print(f"Top 5 pairs: {', '.join(self.symbols[:5])}")
+                logging.info(f"Top 5 pairs: {', '.join(self.symbols[:5])}")
                 self.last_market_cap_update = current_time
             else:
                 self.symbols = [
                     'BTC/USDT', 'ETH/USDT', 'BNB/USDT', 'ADA/USDT', 'SOL/USDT',
                     'DOGE/USDT', 'DOT/USDT', 'MATIC/USDT', 'AVAX/USDT', 'LINK/USDT'
                 ]
-                print("Using fallback pairs")
+                logging.info("Using fallback pairs")
 
     async def fetch_initial_ohlcv(self):
         """Fetch initial OHLCV data for all symbols and timeframes"""
-        print("Fetching initial OHLCV data...")
+        logging.info("Fetching initial OHLCV data...")
         
         timeframes = ['1m', '5m', '30m', '1h', '4h', '1d']
         
         for symbol in self.symbols:
-            print(f"Fetching candles for {symbol}...")
+            logging.info(f"Fetching candles for {symbol}...")
             
             for timeframe in timeframes:
                 try:
@@ -197,13 +198,13 @@ class TickerCandleBuilder:
                     
                     # Store candles for this timeframe
                     self.candles[timeframe][symbol] = candles
-                    print(f"Loaded {len(candles)} {timeframe} candles for {symbol}")
+                    logging.info(f"Loaded {len(candles)} {timeframe} candles for {symbol}")
                     
                     # Rate limiting between requests
                     await asyncio.sleep(0.05)
                     
                 except Exception as e:
-                    print(f"Failed to fetch {timeframe} OHLCV for {symbol}: {e}")
+                    logging.info(f"Failed to fetch {timeframe} OHLCV for {symbol}: {e}")
                     continue
             
             # Longer pause between symbols to avoid rate limits
@@ -486,7 +487,7 @@ class TickerCandleBuilder:
         timestamp = int(time.time())
         
         try:
-            print(f"\nFetching tickers at {datetime.fromtimestamp(timestamp).strftime('%H:%M:%S')}")
+            logging.info(f"\nFetching tickers at {datetime.fromtimestamp(timestamp).strftime('%H:%M:%S')}")
             
             all_tickers = await asyncio.get_event_loop().run_in_executor(
                 None, self.exchange.fetch_tickers
@@ -498,7 +499,7 @@ class TickerCandleBuilder:
                     self.update_ticker_data(symbol, ticker, timestamp)
             
         except Exception as e:
-            print(f"Fetch error: {e}")
+            logging.info(f"Fetch error: {e}")
 
     async def start_streaming(self):
         """Start streaming with initial data fetch"""
@@ -508,7 +509,7 @@ class TickerCandleBuilder:
         # Step 2: Fetch initial OHLCV data
         await self.fetch_initial_ohlcv()
         
-        print("Starting ticker streaming every 10 seconds...")
+        logging.info("Starting ticker streaming every 10 seconds...")
         
         try:
             while True:
@@ -519,12 +520,12 @@ class TickerCandleBuilder:
                 
                 # Example: Get OHLCV for specific symbol
                 # btc_ohlcv = self.get_ohlcv('BTC/USDT', '5m', 10, include_active=True)
-                # print(f"BTC/USDT 5m: {len(btc_ohlcv.candles)} candles, active: {btc_ohlcv.has_active_candle}")
+                # logging.info(f"BTC/USDT 5m: {len(btc_ohlcv.candles)} candles, active: {btc_ohlcv.has_active_candle}")
                 
                 candle_response = self.get_ohlcv('BTC/USDT', '30m', 10, include_active=True)
                 if candle_response and candle_response.candles:
                     for c in candle_response.candles:
-                        print(
+                        logging.info(
                             f"Timestamp {c.timestamp} | "
                             f"O:{c.open:.2f} H:{c.high:.2f} "
                             f"L:{c.low:.2f} C:{c.close:.2f} V:{c.volume:.2f} | "
@@ -541,7 +542,7 @@ class TickerCandleBuilder:
                     await asyncio.sleep(sleep_time)
                 
         except KeyboardInterrupt:
-            print("\nStopping...")
+            logging.info("\nStopping...")
 
 async def main():
     builder = TickerCandleBuilder('binance')

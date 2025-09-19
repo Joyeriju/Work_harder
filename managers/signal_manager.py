@@ -1,6 +1,7 @@
-# signal_manager.py (updated to import and register generators)
+# signal_manager.py (FIXED - removed circular import)
 
 import time
+import logging
 from dataclasses import dataclass
 from typing import Dict, Optional, Any
 
@@ -9,7 +10,6 @@ from signal_generators.market_structure_analyzer import MarketStructureAnalyzer,
 from signal_generators.price_level_analyzer import PriceLevelAnalyzer, PriceLevels
 from signal_generators.price_action_analyzer import PriceActionAnalyzer, PriceAction
 from signal_generators.indicator_analyzer import IndicatorAnalyzer, IndicatorData
-from managers.framework_manager import FrameworkManager
 
 @dataclass
 class TradingSignal:
@@ -29,6 +29,9 @@ class SignalManager:
         self.price_level = PriceLevelAnalyzer()
         self.price_action = PriceActionAnalyzer()
         self.indicator = IndicatorAnalyzer()
+        
+        # Import framework manager here to avoid circular import
+        from managers.framework_manager import FrameworkManager
         self.framework_manager = FrameworkManager()
         
         # Signal storage
@@ -53,11 +56,13 @@ class SignalManager:
                 symbol, timeframe, limit=200, include_active=True
             )
             
-            if len(ohlcv_response.candles) < 50:
+            if len(ohlcv_response.candles) < 200:
+                logging.info(f"Skipping {symbol} {timeframe}: Only {len(ohlcv_response.candles)} candles (<200)")
                 continue
                 
             candles = ohlcv_response.candles
             current_price = candles[-1].close
+            logging.info(f"Analyzing {symbol} {timeframe} with {len(candles)} candles")  # Add logging
             
             # Run all analyzers
             market_structure = self.market_structure.analyze(candles, timeframe)

@@ -1,7 +1,7 @@
 # sideways_range_framework.py
 
 from typing import List
-from framework_signal import FrameworkSignal
+from framework_generators.framework_signal import FrameworkSignal
 from signal_generators.market_structure_analyzer import MarketStructure
 from signal_generators.price_level_analyzer import PriceLevels
 from signal_generators.price_action_analyzer import PriceAction
@@ -30,12 +30,29 @@ class SidewaysRangeFramework:
         supports = price_levels.support_levels
         resistances = price_levels.resistance_levels
         if not supports or not resistances:
-            return FrameworkSignal(...)  # WAIT
+            return FrameworkSignal(
+                framework_type='sideways_range',
+                signal_type='WAIT',
+                confidence=0.0,
+                entry_type='breakdown',
+                entry_conditions=conditions,
+                stop_loss=0.0,
+                target_levels=[],
+                risk_reward_ratio=0.0
+            )
         
         lower_bound = max(supports)
         upper_bound = min(resistances)
         
         position_in_range = (current_price - lower_bound) / (upper_bound - lower_bound) if upper_bound > lower_bound else 0.5
+        
+        # Initialize default values
+        signal_type = 'WAIT'
+        confidence = 0.0
+        stop_loss = 0.0
+        target_levels = []
+        rr_ratio = 0.0
+        is_buy = False
         
         if position_in_range < 0.2:  # Near support - potential buy
             conditions.append('near_support')
@@ -84,12 +101,6 @@ class SidewaysRangeFramework:
             risk = abs(current_price - stop_loss)
             reward = abs(target_levels[0] - current_price)
             rr_ratio = reward / risk if risk > 0 else 0.0
-        else:
-            signal_type = 'WAIT'
-            confidence = 0.0
-            stop_loss = 0.0
-            target_levels = []
-            rr_ratio = 0.0
         
         return FrameworkSignal(
             framework_type='sideways_range',
@@ -98,6 +109,6 @@ class SidewaysRangeFramework:
             entry_type='range',
             entry_conditions=conditions,
             stop_loss=stop_loss,
-            target_levels=target_levels if 'target_levels' in locals() else [],
-            risk_reward_ratio=rr_ratio if 'rr_ratio' in locals() else 0.0
+            target_levels=target_levels,
+            risk_reward_ratio=rr_ratio
         )

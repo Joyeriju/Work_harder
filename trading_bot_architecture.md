@@ -1,3 +1,48 @@
+# Trading Bot Setup
+
+## Requirements (requirements.txt)
+```
+ccxt>=4.0.0
+numpy>=1.24.0
+requests>=2.31.0
+asyncio
+dataclasses
+typing-extensions
+```
+
+## Installation & Setup
+
+1. **Install Dependencies**
+```bash
+pip install -r requirements.txt
+```
+
+2. **Project Structure**
+```
+trading_bot/
+├── main.py
+├── requirements.txt
+├── api_managers/
+│   └── ccxt_candle_builder.py
+├── managers/
+│   ├── signal_manager.py
+│   └── framework_manager.py
+├── signal_generators/
+│   ├── market_structure_analyzer.py
+│   ├── price_level_analyzer.py
+│   ├── price_action_analyzer.py
+│   └── indicator_analyzer.py
+└── framework_generators/
+    ├── framework_signal.py
+    ├── uptrend_pullback_framework.py
+    ├── uptrend_breakout_framework.py
+    ├── downtrend_pullback_framework.py
+    ├── downtrend_breakdown_framework.py
+    ├── sideways_range_framework.py
+    └── consolidation_breakout_framework.py
+```
+
+
 # Trading Bot Signal Manager Architecture
 
 ## Overview
